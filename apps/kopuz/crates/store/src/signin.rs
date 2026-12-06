@@ -130,7 +130,7 @@ fn offer_sessions(source: SourceInfo, window: &mut Window, cx: &mut App) {
 pub fn start_sign_in(source: &SourceInfo, window: &mut Window, cx: &mut App) {
     match source.sign_in {
         SignInKind::None => {}
-        SignInKind::Browser => browser(source.id.clone(), cx),
+        SignInKind::Browser => offer_sessions(source.clone(), window, cx),
         SignInKind::Password => password(source, window, cx),
     }
 }
