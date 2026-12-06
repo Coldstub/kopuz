@@ -8,6 +8,7 @@ interface source {
         search-results, stream-info, stream-quality, track, track-page, artist-listing,
         artist-info, mix-seed, radio-station,
     };
+    use types.{discover-page, playlist-tile};
 
     login: func(connection: connection, username: string, password: string) -> result<auth-session, source-error>;
 
@@ -70,5 +71,11 @@ interface source {
         report-playback-start: func(item-id: string) -> result<_, source-error>;
         report-playback-stopped: func(item-id: string, position-ticks: u64) -> result<_, source-error>;
         report-playback-progress: func(item-id: string, position-ticks: u64, is-paused: bool) -> result<_, source-error>;
+
+        /// The source's home feed, a page at a time; none asks for the first.
+        /// Read only when the manifest declares `discover`.
+        discover-home: func(continuation: option<string>) -> result<discover-page, source-error>;
+        /// The playlists the service made for this account.
+        personal-mixes: func() -> result<list<playlist-tile>, source-error>;
     }
 }

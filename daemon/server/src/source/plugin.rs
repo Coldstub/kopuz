@@ -11,6 +11,10 @@ use db::Db;
 use plugin_host::manifest;
 use plugin_host::{PluginError, Session, wit};
 
+use crate::ytmusic::discover::{
+    DiscoverHome, DiscoverItem, DiscoverShelf, ItemActions, ShelfLayout,
+};
+
 use super::{
     AlbumType, ArtistInfo, ArtistView, AuthOutcome, Capabilities, Check, CheckOutcome, CheckStep,
     FavoritesPage, FavoritesSync, LibraryActions, LibrarySnapshot, MediaSource, MixBasis, MixSeed,
@@ -175,6 +179,76 @@ fn track_stats(track: &wit::Track) -> db::ServerTrackStats {
         play_count: track.play_count,
         last_played_at: track.last_played,
         rating: track.rating.filter(|stars| (1..=5).contains(stars)),
+    }
+}
+
+impl PluginSource {
+    fn discover_page(&self, page: wit::DiscoverPage) -> DiscoverHome {
+        discover_home_from(page, &self.artwork(), |track| self.track(track))
+    }
+}
+
+/// A plugin's feed page in the shape YouTube Music's takes; an empty token is no next page.
+fn discover_home_from(
+    page: wit::DiscoverPage,
+    reach: &crate::plugins::Reach,
+    track: impl Fn(wit::Track) -> reader::Track,
+) -> DiscoverHome {
+    DiscoverHome {
+        shelves: page
+            .shelves
+            .into_iter()
+            .map(|shelf| DiscoverShelf {
+                title: shelf.title,
+                strapline: shelf.strapline,
+                more: None,
+                items: shelf
+                    .items
+                    .into_iter()
+                    .map(|item| match item {
+                        wit::DiscoverItem::Song(song) => {
+                            DiscoverItem::Song(Box::new(track(song)), ItemActions::default())
+                        }
+                        wit::DiscoverItem::Playlist(tile) => playlist_item(reach, tile),
+                    })
+                    .collect(),
+                layout: match shelf.layout {
+                    wit::ShelfLayout::Carousel => ShelfLayout::Carousel,
+                    wit::ShelfLayout::Grid => ShelfLayout::Grid,
+                    wit::ShelfLayout::TrackList => ShelfLayout::List,
+                    wit::ShelfLayout::TrackGrid => ShelfLayout::TrackGrid,
+                },
+                continuation: None,
+                search_filter: None,
+            })
+            .collect(),
+        continuation: page.continuation.filter(|token| !token.is_empty()),
+    }
+}
+
+/// Every Discover visit asks, so a plugin without mixes has none rather than failing the page.
+fn mixes_from(
+    answered: Result<Vec<wit::PlaylistTile>, SourceError>,
+    reach: &crate::plugins::Reach,
+) -> Result<Vec<DiscoverItem>, SourceError> {
+    let tiles = match answered {
+        Err(SourceError::Unsupported(_)) => return Ok(Vec::new()),
+        tiles => tiles?,
+    };
+    Ok(tiles
+        .into_iter()
+        .map(|tile| playlist_item(reach, tile))
+        .collect())
+}
+
+/// The daemon fetches a tile's picture itself, so its URL is held to the plugin's hosts.
+fn playlist_item(reach: &crate::plugins::Reach, tile: wit::PlaylistTile) -> DiscoverItem {
+    DiscoverItem::Playlist {
+        playlist_id: tile.id,
+        title: tile.title,
+        subtitle: tile.subtitle,
+        thumbnail: tile.thumbnail.filter(|url| reach.allows(url)),
+        actions: ItemActions::default(),
     }
 }
 
@@ -706,6 +780,20 @@ impl MediaSource for PluginSource {
         Ok(reachable_stations(&self.artwork(), stations))
     }
 
+    async fn discover_home(&self) -> Result<DiscoverHome, SourceError> {
+        let page = answer(self.session.discover_home(None).await)?;
+        Ok(self.discover_page(page))
+    }
+
+    async fn discover_continuation(&self, token: &str) -> Result<DiscoverHome, SourceError> {
+        let page = answer(self.session.discover_home(Some(token)).await)?;
+        Ok(self.discover_page(page))
+    }
+
+    async fn personal_mixes(&self) -> Result<Vec<DiscoverItem>, SourceError> {
+        mixes_from(answer(self.session.personal_mixes().await), &self.artwork())
+    }
+
     async fn save_play_queue(
         &self,
         queue: &[reader::Track],
@@ -1105,5 +1193,76 @@ mod tests {
             unreachable!()
         };
         assert!(std::ptr::eq(first, second), "one name is leaked once");
+    }
+
+    /// An installed plugin with the SoundCloud manifest's hosts.
+    fn soundcloud_reach() -> crate::plugins::Reach {
+        crate::plugins::Reach::from_parts(
+            false,
+            manifest::Permissions {
+                network: vec![
+                    "soundcloud.com".into(),
+                    "*.soundcloud.com".into(),
+                    "*.sndcdn.com".into(),
+                ],
+                ..Default::default()
+            },
+            "",
+        )
+    }
+
+    fn tile(thumbnail: &str) -> wit::PlaylistTile {
+        wit::PlaylistTile {
+            id: "soundcloud:system-playlists:mix".into(),
+            title: "Mix".into(),
+            subtitle: "SoundCloud".into(),
+            thumbnail: Some(thumbnail.into()),
+        }
+    }
+
+    #[test]
+    fn a_tile_keeps_its_picture_only_on_the_plugins_hosts() {
+        let reach = soundcloud_reach();
+        let thumbnail = |raw: &str| match playlist_item(&reach, tile(raw)) {
+            DiscoverItem::Playlist { thumbnail, .. } => thumbnail,
+            other => panic!("not a playlist tile: {other:?}"),
+        };
+        let cdn = "https://i1.sndcdn.com/artworks-000-t500x500.jpg";
+        assert_eq!(thumbnail(cdn).as_deref(), Some(cdn));
+        assert_eq!(thumbnail("https://tracker.example/pixel.gif"), None);
+        assert_eq!(thumbnail("http://127.0.0.1/admin"), None);
+    }
+
+    #[test]
+    fn an_empty_continuation_is_no_next_page() {
+        let reach = soundcloud_reach();
+        let page = |continuation: &str| wit::DiscoverPage {
+            shelves: Vec::new(),
+            continuation: Some(continuation.into()),
+        };
+        let no_songs = |_: wit::Track| -> reader::Track { unreachable!("the page has no songs") };
+        assert_eq!(
+            discover_home_from(page(""), &reach, no_songs).continuation,
+            None
+        );
+        assert_eq!(
+            discover_home_from(page("next"), &reach, no_songs)
+                .continuation
+                .as_deref(),
+            Some("next")
+        );
+    }
+
+    #[test]
+    fn a_plugin_without_mixes_has_none() {
+        let reach = soundcloud_reach();
+        assert_eq!(
+            mixes_from(Err(SourceError::Unsupported("personal mixes")), &reach),
+            Ok(Vec::new())
+        );
+        assert_eq!(
+            mixes_from(Err(SourceError::Connectivity), &reach),
+            Err(SourceError::Connectivity)
+        );
     }
 }

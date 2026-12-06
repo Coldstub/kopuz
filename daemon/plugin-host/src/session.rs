@@ -366,4 +366,7 @@ calls! {
         position_ticks: u64 => position_ticks,
         is_paused: bool => is_paused
     ) -> Fallible<()>;
+
+    fn discover_home => call_discover_home(continuation: Option<&str> => continuation) -> Fallible<wit::DiscoverPage>;
+    fn personal_mixes => call_personal_mixes() -> Fallible<Vec<wit::PlaylistTile>>;
 }

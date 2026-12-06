@@ -213,4 +213,40 @@ interface types {
         outcome: check-outcome,
         detail: string,
     }
+
+    /// How a discover shelf lays out its items.
+    enum shelf-layout {
+        carousel,
+        grid,
+        /// Song rows with numbers and durations.
+        track-list,
+        track-grid,
+    }
+
+    /// A playlist shown as a tile; `id` is what `fetch-playlist-entries` takes.
+    record playlist-tile {
+        id: string,
+        title: string,
+        subtitle: string,
+        /// An image URL on one of the plugin's hosts, not the stored cover form.
+        thumbnail: option<string>,
+    }
+
+    variant discover-item {
+        song(track),
+        playlist(playlist-tile),
+    }
+
+    record discover-shelf {
+        title: string,
+        strapline: option<string>,
+        layout: shelf-layout,
+        items: list<discover-item>,
+    }
+
+    /// One page of a source's home feed; `continuation` asks for the next.
+    record discover-page {
+        shelves: list<discover-shelf>,
+        continuation: option<string>,
+    }
 }

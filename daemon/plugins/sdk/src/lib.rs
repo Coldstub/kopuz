@@ -28,6 +28,9 @@ pub use bindings::kopuz::plugin::types::{
     RadioStation, RemotePlayQueue, ReplayGain, SearchResults, SourceError, StorageQuota,
     StreamInfo, StreamQuality, Track, TrackPage, UploadAlbum, UploadFile, UploadTargets,
 };
+pub use bindings::kopuz::plugin::types::{
+    DiscoverItem, DiscoverPage, DiscoverShelf, PlaylistTile, ShelfLayout,
+};
 
 pub type Result<T, E = SourceError> = std::result::Result<T, E>;
 
@@ -469,6 +472,18 @@ pub trait Source: Sized + 'static {
         let _ = (item_id, position_ticks, is_paused);
         Ok(())
     }
+
+    /// The home feed, a page at a time; `None` asks for the first. The host
+    /// asks only when the manifest declares `discover`.
+    fn discover_home(&self, continuation: Option<&str>) -> Result<DiscoverPage> {
+        let _ = continuation;
+        Err(SourceError::unsupported("discover"))
+    }
+
+    /// The playlists the service made for this account; a service that makes none has none.
+    fn personal_mixes(&self) -> Result<Vec<PlaylistTile>> {
+        Ok(Vec::new())
+    }
 }
 
 /// Export a [`Source`] implementation, once, at the plugin crate's root.
@@ -705,6 +720,15 @@ macro_rules! export_source {
                 is_paused: bool,
             ) -> $crate::Result<()> {
                 $crate::Source::report_playback_progress(&self.0, &item_id, position_ticks, is_paused)
+            }
+            fn discover_home(
+                &self,
+                continuation: ::std::option::Option<::std::string::String>,
+            ) -> $crate::Result<$crate::DiscoverPage> {
+                $crate::Source::discover_home(&self.0, continuation.as_deref())
+            }
+            fn personal_mixes(&self) -> $crate::Result<::std::vec::Vec<$crate::PlaylistTile>> {
+                $crate::Source::personal_mixes(&self.0)
             }
         }
 
