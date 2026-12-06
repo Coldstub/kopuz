@@ -1533,18 +1533,28 @@ impl SourceService {
     }
 
     pub async fn browser_sessions(&self, service: &str) -> Result<Vec<BrowserSession>, ApiError> {
-        if config::MusicService::from_id(service) != Some(config::MusicService::YtMusic) {
+        let service = config::MusicService::from_id(service);
+        if !matches!(
+            service,
+            Some(config::MusicService::YtMusic | config::MusicService::SoundCloud)
+        ) {
             return Ok(Vec::new());
         }
         #[cfg(target_os = "android")]
         {
+            let _ = service;
             Ok(Vec::new())
         }
         #[cfg(not(target_os = "android"))]
         {
             let scratch = server::cookies::scratch_dir();
-            Ok(server::ytmusic::browser_sessions::signed_in(&scratch)
-                .await
+            let found = match service {
+                Some(config::MusicService::SoundCloud) => {
+                    server::soundcloud::browser_sessions::signed_in(&scratch).await
+                }
+                _ => server::ytmusic::browser_sessions::signed_in(&scratch).await,
+            };
+            Ok(found
                 .into_iter()
                 .map(|profile| BrowserSession {
                     id: profile.id(),
@@ -1568,6 +1578,10 @@ impl SourceService {
             .await
             .map_err(db_error)?
             .ok_or_else(|| ApiError::not_found("no such server"))?;
+        #[cfg(not(target_os = "android"))]
+        if server.service == config::MusicService::SoundCloud {
+            return self.import_soundcloud_session(id, session).await;
+        }
         if server.service != config::MusicService::YtMusic {
             return Err(ApiError::unsupported(
                 "this source cannot take a session from a browser profile",
@@ -1604,6 +1618,47 @@ impl SourceService {
             })?;
             self.store_import(id, session, browser, secret).await
         }
+    }
+
+    /// SoundCloud's `/me` both checks the token and names the user id a source needs.
+    #[cfg(not(target_os = "android"))]
+    async fn import_soundcloud_session(
+        &self,
+        id: &str,
+        session: &str,
+    ) -> Result<SourceInfo, ApiError> {
+        let scratch = server::cookies::scratch_dir();
+        let (browser, token) = server::soundcloud::browser_sessions::import(session, &scratch)
+            .await
+            .map_err(|error| {
+                use server::soundcloud::browser_sessions::ImportError;
+                let reason = match error {
+                    ImportError::ProfileGone => ErrorReason::BrowserProfileGone,
+                    ImportError::BrowserOpen { .. } => ErrorReason::BrowserOpen,
+                    ImportError::CookiesUnreadable(_) => ErrorReason::BrowserCookiesUnreadable,
+                    ImportError::SignedOut { .. } => ErrorReason::BrowserProfileSignedOut,
+                };
+                ApiError::invalid_input(error.to_string()).because(reason)
+            })?;
+        let user = server::soundcloud::derive_user_id(&token)
+            .await
+            .ok_or_else(|| {
+                ApiError::invalid_input(format!(
+                    "SoundCloud did not accept the session from {}. Open soundcloud.com there to refresh it, then try again.",
+                    browser.label()
+                ))
+                .because(ErrorReason::BrowserProfileSignedOut)
+            })?;
+        self.store_credentials(
+            CredentialProvision {
+                server_id: id.to_string(),
+                secret: token,
+                user_id: Some(user),
+                browser: Some(browser.id().to_string()),
+            },
+            Some(session.to_string()),
+        )
+        .await
     }
 
     async fn store_import(
