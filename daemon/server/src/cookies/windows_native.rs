@@ -280,7 +280,7 @@ pub(crate) async fn read_cookies(
     profile_root: &Path,
     domain: &str,
 ) -> Result<Vec<Cookie>, String> {
-    use sqlx::{ConnectOptions, Row};
+    use sqlx::{ConnectOptions, Connection, Row};
 
     // An isolated profile is a user-data dir with its store under `Default`;
     // a listed profile is the profile dir, with `Local State` one level up.
@@ -323,6 +323,8 @@ pub(crate) async fn read_cookies(
         .fetch_all(&mut conn)
         .await
         .map_err(|e| format!("query cookies: {e}"))?;
+    // Closed before `remove_dir_all`: Windows will not delete a file sqlx still holds.
+    let _ = conn.close().await;
 
     let mut out = Vec::new();
     for row in rows {

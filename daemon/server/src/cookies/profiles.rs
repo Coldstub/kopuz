@@ -415,7 +415,7 @@ pub async fn holds_cookies(
     domain: &str,
     names: &[&str],
 ) -> Result<bool, ProfileError> {
-    use sqlx::{ConnectOptions, Row};
+    use sqlx::{ConnectOptions, Connection, Row};
 
     let (store, query) = match profile.browser.engine() {
         BrowserEngine::Chromium => (
@@ -453,7 +453,8 @@ pub async fn holds_cookies(
             )
         })
         .collect();
-    drop(conn);
+    // A dropped connection closes later on sqlx's worker, after Windows has refused to delete the open copy.
+    let _ = conn.close().await;
     Ok(holds_all(
         profile.browser.engine(),
         &rows,

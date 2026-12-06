@@ -94,7 +94,7 @@ impl Drop for Snapshot {
 /// Read-write (not read_only) so opening the copy replays its write-ahead log;
 /// a read-only open would see only the cookies Gecko has already checkpointed.
 async fn read_store(db: PathBuf, domain: &str) -> Result<Vec<Cookie>, String> {
-    use sqlx::{ConnectOptions, Row};
+    use sqlx::{ConnectOptions, Connection, Row};
 
     let mut conn = sqlx::sqlite::SqliteConnectOptions::new()
         .filename(&db)
@@ -110,6 +110,8 @@ async fn read_store(db: PathBuf, domain: &str) -> Result<Vec<Cookie>, String> {
     .fetch_all(&mut conn)
     .await
     .map_err(|e| format!("query moz_cookies: {e}"))?;
+    // Closed before the snapshot is deleted: Windows will not delete a file sqlx still holds.
+    let _ = conn.close().await;
 
     let now = utils::unix_now();
     Ok(rows
