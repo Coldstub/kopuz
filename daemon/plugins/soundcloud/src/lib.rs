@@ -12,7 +12,15 @@ use kopuz_plugin_sdk::{
     ArtistCredit, AuthOutcome, Connection, PlaylistMeta, Result, SearchResults, Source,
     SourceError, StreamInfo, StreamQuality, Track, TrackPage,
 };
+use kopuz_plugin_sdk::{DiscoverItem, DiscoverPage, DiscoverShelf, PlaylistTile, ShelfLayout};
 use serde_json::Value;
+
+/// The id prefix of the playlists SoundCloud generates (trending by genre, made for you).
+/// They have no `/playlists/{id}`; their tracks come as stubs in the feed that lists them.
+const SYSTEM_PLAYLIST: &str = "soundcloud:system-playlists:";
+
+/// How many feed pages a system playlist's tracks are looked for in.
+const FEED_PAGES: usize = 5;
 
 /// SoundCloud's internal web-player API. Keyless apart from the scraped
 /// `client_id` query param.
@@ -154,6 +162,93 @@ fn parse_track(item: &Value) -> Option<Track> {
         artist,
         ..Track::default()
     })
+}
+
+fn text(item: &Value, key: &str) -> Option<String> {
+    item.get(key)
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+}
+
+/// A playlist or a system playlist on a `/mixed-selections` shelf, as a tile.
+fn playlist_tile(item: &Value) -> Option<PlaylistTile> {
+    let system = item.get("kind").and_then(Value::as_str) == Some("system-playlist");
+    let id = match system {
+        true => text(item, "urn").or_else(|| text(item, "id"))?,
+        false => item.get("id").and_then(Value::as_u64)?.to_string(),
+    };
+    let subtitle = match system {
+        true => text(item, "short_description").or_else(|| text(item, "description")),
+        false => item.get("user").and_then(|user| text(user, "username")),
+    };
+    let thumbnail = text(item, "artwork_url")
+        .or_else(|| text(item, "calculated_artwork_url"))
+        .or_else(|| item.get("user").and_then(|user| text(user, "avatar_url")))
+        .map(|url| upscale_artwork(&url));
+    Some(PlaylistTile {
+        id,
+        title: text(item, "title")?,
+        subtitle: subtitle.unwrap_or_default(),
+        thumbnail,
+    })
+}
+
+/// One page of `/mixed-selections`: each selection a shelf of its playlists and tracks.
+fn discover_page(json: &Value) -> DiscoverPage {
+    let shelves = json
+        .get("collection")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|selection| {
+            let items: Vec<DiscoverItem> = selection
+                .get("items")
+                .and_then(|items| items.get("collection"))
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(|item| match item.get("kind").and_then(Value::as_str)? {
+                    "playlist" | "system-playlist" => {
+                        playlist_tile(item).map(DiscoverItem::Playlist)
+                    }
+                    "track" => parse_track(item).map(DiscoverItem::Song),
+                    _ => None,
+                })
+                .collect();
+            (!items.is_empty()).then(|| DiscoverShelf {
+                title: text(selection, "title").unwrap_or_default(),
+                strapline: text(selection, "description"),
+                layout: ShelfLayout::Carousel,
+                items,
+            })
+        })
+        .collect();
+    DiscoverPage {
+        shelves,
+        continuation: next_href(json),
+    }
+}
+
+/// The track ids of the system playlist `urn` on a feed page, in order.
+fn system_playlist_ids(feed: &Value, urn: &str) -> Option<Vec<u64>> {
+    feed.get("collection")?
+        .as_array()?
+        .iter()
+        .filter_map(|selection| selection.get("items")?.get("collection")?.as_array())
+        .flatten()
+        .find(|item| {
+            text(item, "urn").as_deref() == Some(urn) || text(item, "id").as_deref() == Some(urn)
+        })
+        .map(|item| {
+            item.get("tracks")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(|track| track.get("id").and_then(Value::as_u64))
+                .collect()
+        })
 }
 
 fn next_href(json: &Value) -> Option<String> {
@@ -522,21 +617,24 @@ impl Source for SoundCloud {
         if self.token.is_none() {
             return Ok(Vec::new());
         }
-        let json = self.with_client_id(|cid| {
-            self.json(
-                self.get(&format!("{API_V2}/playlists/{playlist_id}"))
-                    .query(&[("client_id", cid)]),
-                "SoundCloud playlist",
-            )
-        })?;
+        let ids: Vec<u64> = if playlist_id.starts_with(SYSTEM_PLAYLIST) {
+            self.system_playlist_track_ids(playlist_id)?
+        } else {
+            let json = self.with_client_id(|cid| {
+                self.json(
+                    self.get(&format!("{API_V2}/playlists/{playlist_id}"))
+                        .query(&[("client_id", cid)]),
+                    "SoundCloud playlist",
+                )
+            })?;
+            json.get("tracks")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(|track| track.get("id").and_then(Value::as_u64))
+                .collect()
+        };
         let cid = self.client_id(false)?;
-        let ids: Vec<u64> = json
-            .get("tracks")
-            .and_then(Value::as_array)
-            .into_iter()
-            .flatten()
-            .filter_map(|track| track.get("id").and_then(Value::as_u64))
-            .collect();
 
         let mut by_id: HashMap<u64, Value> = HashMap::new();
         for chunk in ids.chunks(50) {
@@ -566,6 +664,47 @@ impl Source for SoundCloud {
             .filter_map(|id| by_id.get(id))
             .filter_map(parse_track)
             .collect())
+    }
+
+    /// The shelves soundcloud.com/discover shows, a `/mixed-selections` page at a time.
+    fn discover_home(&self, continuation: Option<&str>) -> Result<DiscoverPage> {
+        Ok(discover_page(&self.mixed_selections(continuation)?))
+    }
+}
+
+impl SoundCloud {
+    fn mixed_selections(&self, continuation: Option<&str>) -> Result<Value> {
+        match continuation {
+            Some(url) => self.json(self.get(url), "SoundCloud discover"),
+            None => self.with_client_id(|cid| {
+                self.json(
+                    self.get(&format!("{API_V2}/mixed-selections")).query(&[
+                        ("client_id", cid),
+                        ("limit", "10"),
+                        ("offset", "0"),
+                        ("linked_partitioning", "1"),
+                    ]),
+                    "SoundCloud discover",
+                )
+            }),
+        }
+    }
+
+    /// A system playlist is opened from the feed that listed it, whose track stubs it carries.
+    fn system_playlist_track_ids(&self, urn: &str) -> Result<Vec<u64>> {
+        let mut feed = self.mixed_selections(None)?;
+        for _ in 0..FEED_PAGES {
+            if let Some(ids) = system_playlist_ids(&feed, urn) {
+                return Ok(ids);
+            }
+            let Some(next) = next_href(&feed) else {
+                break;
+            };
+            feed = self.mixed_selections(Some(&next))?;
+        }
+        Err(SourceError::InvalidInput(
+            "SoundCloud no longer lists that playlist on Discover".into(),
+        ))
     }
 }
 
@@ -647,6 +786,100 @@ mod tests {
                 .cover
                 .as_deref()
                 .is_some_and(|c| c.contains("t500x500"))
+        );
+    }
+
+    /// `/mixed-selections` as soundcloud.com/discover fetched it logged out (see the fixture's README).
+    fn logged_out_feed() -> Value {
+        serde_json::from_str(include_str!(
+            "../tests/fixtures/mixed-selections.logged-out.json"
+        ))
+        .expect("fixture parses")
+    }
+
+    fn tiles(shelf: &DiscoverShelf) -> Vec<&PlaylistTile> {
+        shelf
+            .items
+            .iter()
+            .map(|item| match item {
+                DiscoverItem::Playlist(tile) => tile,
+                DiscoverItem::Song(track) => panic!("unexpected song {}", track.title),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn each_selection_becomes_a_shelf_of_its_playlists() {
+        let page = discover_page(&logged_out_feed());
+        let titles: Vec<&str> = page.shelves.iter().map(|s| s.title.as_str()).collect();
+        assert_eq!(
+            titles,
+            [
+                "Artists to watch out for",
+                "Curated by SoundCloud",
+                "Trending by genre"
+            ]
+        );
+        assert!(page.shelves.iter().all(|s| s.items.len() == 3));
+        assert_eq!(page.continuation, None);
+
+        let buzzing = tiles(&page.shelves[0]);
+        assert_eq!(buzzing[0].id, "1988906940");
+        assert_eq!(buzzing[0].title, "Buzzing Mexico");
+        assert_eq!(buzzing[0].subtitle, "New!");
+        assert_eq!(
+            buzzing[0].thumbnail.as_deref(),
+            Some("https://i1.sndcdn.com/artworks-BoP9jhjRYzNWSW6i-DtwFxQ-t500x500.jpg")
+        );
+    }
+
+    #[test]
+    fn a_system_playlist_tile_keeps_its_urn_and_calculated_artwork() {
+        let page = discover_page(&logged_out_feed());
+        let trap = tiles(&page.shelves[2])[0];
+        assert_eq!(
+            trap.id,
+            "soundcloud:system-playlists:trending-by-genre:trap"
+        );
+        assert!(trap.id.starts_with(SYSTEM_PLAYLIST));
+        assert_eq!(trap.title, "Trap");
+        assert_eq!(trap.subtitle, "Trending");
+        assert_eq!(
+            trap.thumbnail.as_deref(),
+            Some("https://i1.sndcdn.com/artworks-INHwvTpONm84JcZ2-vxGifg-t500x500.jpg")
+        );
+    }
+
+    #[test]
+    fn a_system_playlist_opens_from_the_stubs_the_feed_carries() {
+        let feed = logged_out_feed();
+        assert_eq!(
+            system_playlist_ids(
+                &feed,
+                "soundcloud:system-playlists:trending-by-genre:hip-hop"
+            ),
+            Some(vec![2448038766, 2449872486, 2449690191])
+        );
+        assert_eq!(
+            system_playlist_ids(&feed, "soundcloud:system-playlists:trending-by-genre:polka"),
+            None
+        );
+    }
+
+    #[test]
+    fn an_empty_selection_is_no_shelf_and_a_next_page_is_kept() {
+        let feed = serde_json::json!({
+            "collection": [
+                {"kind": "selection", "title": "Empty", "items": {"collection": []}},
+                {"kind": "selection", "title": "Odd", "items": {"collection": [{"kind": "user", "id": 1}]}}
+            ],
+            "next_href": "https://api-v2.soundcloud.com/mixed-selections?offset=10"
+        });
+        let page = discover_page(&feed);
+        assert!(page.shelves.is_empty());
+        assert_eq!(
+            page.continuation.as_deref(),
+            Some("https://api-v2.soundcloud.com/mixed-selections?offset=10")
         );
     }
 }

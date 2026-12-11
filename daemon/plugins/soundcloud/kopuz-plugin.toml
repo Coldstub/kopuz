@@ -11,4 +11,4 @@ network = ["soundcloud.com", "*.soundcloud.com", "*.sndcdn.com"]
 
 [[service]]
 id = "soundcloud"
-capabilities = { sync = true, favorites-sync = "paginated" }
+capabilities = { sync = true, favorites-sync = "paginated", discover = true }

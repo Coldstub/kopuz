@@ -1,0 +1,272 @@
+{
+  "collection": [
+    {
+      "kind": "selection",
+      "id": "soundcloud:selections:buzzing",
+      "urn": "soundcloud:selections:buzzing",
+      "title": "Artists to watch out for",
+      "description": null,
+      "style": null,
+      "items": {
+        "collection": [
+          {
+            "kind": "playlist",
+            "id": 1988906940,
+            "title": "Buzzing Mexico",
+            "artwork_url": "https://i1.sndcdn.com/artworks-BoP9jhjRYzNWSW6i-DtwFxQ-large.jpg",
+            "permalink_url": "https://soundcloud.com/buzzing-playlists/sets/buzzing-mexico",
+            "track_count": 49,
+            "duration": 10892252,
+            "is_album": false,
+            "set_type": "",
+            "user": {
+              "id": 1356192489,
+              "kind": "user",
+              "username": "New!",
+              "permalink": "buzzing-playlists",
+              "avatar_url": "https://i1.sndcdn.com/avatars-uBhncEiJEB6wuWPC-hwlXng-large.jpg"
+            }
+          },
+          {
+            "kind": "playlist",
+            "id": 1780168491,
+            "title": "Buzzing Electronic",
+            "artwork_url": "https://i1.sndcdn.com/artworks-2B4zjILf1xYZXVQz-5Yr8yA-large.jpg",
+            "permalink_url": "https://soundcloud.com/buzzing-playlists/sets/buzzing-electronic",
+            "track_count": 49,
+            "duration": 11978713,
+            "is_album": false,
+            "set_type": "",
+            "user": {
+              "id": 1356192489,
+              "kind": "user",
+              "username": "New!",
+              "permalink": "buzzing-playlists",
+              "avatar_url": "https://i1.sndcdn.com/avatars-uBhncEiJEB6wuWPC-hwlXng-large.jpg"
+            }
+          },
+          {
+            "kind": "playlist",
+            "id": 1780168467,
+            "title": "Buzzing Hip Hop & Rap",
+            "artwork_url": "https://i1.sndcdn.com/artworks-WsCM0IosFwKvBiIX-RMw9DA-large.jpg",
+            "permalink_url": "https://soundcloud.com/buzzing-playlists/sets/buzzing-hip-hop",
+            "track_count": 49,
+            "duration": 7600075,
+            "is_album": false,
+            "set_type": "",
+            "user": {
+              "id": 1356192489,
+              "kind": "user",
+              "username": "New!",
+              "permalink": "buzzing-playlists",
+              "avatar_url": "https://i1.sndcdn.com/avatars-uBhncEiJEB6wuWPC-hwlXng-large.jpg"
+            }
+          }
+        ],
+        "next_href": null
+      }
+    },
+    {
+      "kind": "selection",
+      "id": "soundcloud:selections:personalised-curated-global",
+      "urn": "soundcloud:selections:personalised-curated-global",
+      "title": "Curated by SoundCloud",
+      "description": null,
+      "style": null,
+      "items": {
+        "collection": [
+          {
+            "kind": "playlist",
+            "id": 734469195,
+            "title": "Emerging Indie: Dreams",
+            "artwork_url": "https://i1.sndcdn.com/artworks-ztKDTUGByOzivjMX-wuBBnw-large.jpg",
+            "permalink_url": "https://soundcloud.com/soundcloud-scenes/sets/dreams-emerging-indie",
+            "track_count": 102,
+            "duration": 17609890,
+            "is_album": false,
+            "set_type": "",
+            "user": {
+              "id": 603473631,
+              "kind": "user",
+              "username": "Scenes: Indie",
+              "permalink": "soundcloud-scenes",
+              "avatar_url": "https://i1.sndcdn.com/avatars-000600496689-dbv36h-large.jpg"
+            }
+          },
+          {
+            "kind": "playlist",
+            "id": 801471273,
+            "title": "New Techno Now: Techno",
+            "artwork_url": "https://i1.sndcdn.com/artworks-6Ux74Q5VzVszqInc-hxTTXQ-large.jpg",
+            "permalink_url": "https://soundcloud.com/soundcloud-mainroom/sets/techno-new-techno-now",
+            "track_count": 72,
+            "duration": 20203636,
+            "is_album": false,
+            "set_type": "",
+            "user": {
+              "id": 603472665,
+              "kind": "user",
+              "username": "Main Room: Dance",
+              "permalink": "soundcloud-mainroom",
+              "avatar_url": "https://i1.sndcdn.com/avatars-000599543151-z8b0kf-large.jpg"
+            }
+          },
+          {
+            "kind": "playlist",
+            "id": 1690636509,
+            "title": "New Plugg Music: Plugg",
+            "artwork_url": "https://i1.sndcdn.com/artworks-tHfEhvgXuZcGyH1N-LIYCyQ-large.jpg",
+            "permalink_url": "https://soundcloud.com/hustleraphiphop/sets/new-plugg-music-plugg",
+            "track_count": 40,
+            "duration": 7188969,
+            "is_album": false,
+            "set_type": "",
+            "user": {
+              "id": 1305028953,
+              "kind": "user",
+              "username": "Hustle: Rap & Hip-Hop ☑️",
+              "permalink": "hustleraphiphop",
+              "avatar_url": "https://i1.sndcdn.com/avatars-oe0NzucUG9SQYCpa-530ghw-large.jpg"
+            }
+          }
+        ],
+        "next_href": null
+      }
+    },
+    {
+      "kind": "selection",
+      "id": "soundcloud:selections:trending-by-genre-playlists",
+      "urn": "soundcloud:selections:trending-by-genre-playlists",
+      "title": "Trending by genre",
+      "description": null,
+      "style": null,
+      "items": {
+        "collection": [
+          {
+            "kind": "system-playlist",
+            "id": "soundcloud:system-playlists:trending-by-genre:trap",
+            "urn": "soundcloud:system-playlists:trending-by-genre:trap",
+            "title": "Trap",
+            "short_title": "Trap",
+            "description": "Trending tracks in Trap",
+            "short_description": "Trending",
+            "artwork_url": null,
+            "calculated_artwork_url": "https://i1.sndcdn.com/artworks-INHwvTpONm84JcZ2-vxGifg-large.jpg",
+            "permalink_url": "https://soundcloud.com/discover/sets/trending-by-genre:trap",
+            "playlist_type": "PLAYLIST",
+            "user": {
+              "id": 193,
+              "kind": "user",
+              "username": "SoundCloud",
+              "permalink": "soundcloud",
+              "avatar_url": "https://i1.sndcdn.com/avatars-69H9MhsAT5XDDltu-1X6yHw-large.jpg"
+            },
+            "tracks": [
+              {
+                "id": 2449442853,
+                "kind": "track",
+                "policy": "MONETIZE",
+                "monetization_model": "BLACKBOX"
+              },
+              {
+                "id": 2449563333,
+                "kind": "track",
+                "policy": "MONETIZE",
+                "monetization_model": "BLACKBOX"
+              },
+              {
+                "id": 2449751064,
+                "kind": "track",
+                "policy": "MONETIZE",
+                "monetization_model": "AD_SUPPORTED"
+              }
+            ]
+          },
+          {
+            "kind": "system-playlist",
+            "id": "soundcloud:system-playlists:trending-by-genre:all-genres",
+            "urn": "soundcloud:system-playlists:trending-by-genre:all-genres",
+            "title": "All Genres",
+            "short_title": "All Genres",
+            "description": "Trending tracks in All Genres",
+            "short_description": "Trending",
+            "artwork_url": null,
+            "calculated_artwork_url": "https://i1.sndcdn.com/artworks-INHwvTpONm84JcZ2-vxGifg-large.jpg",
+            "permalink_url": "https://soundcloud.com/discover/sets/trending-by-genre:all-genres",
+            "playlist_type": "PLAYLIST",
+            "user": {
+              "id": 193,
+              "kind": "user",
+              "username": "SoundCloud",
+              "permalink": "soundcloud",
+              "avatar_url": "https://i1.sndcdn.com/avatars-69H9MhsAT5XDDltu-1X6yHw-large.jpg"
+            },
+            "tracks": [
+              {
+                "id": 2449442853,
+                "kind": "track",
+                "policy": "MONETIZE",
+                "monetization_model": "BLACKBOX"
+              },
+              {
+                "id": 2448038766,
+                "kind": "track",
+                "policy": "MONETIZE",
+                "monetization_model": "AD_SUPPORTED"
+              },
+              {
+                "id": 2449872486,
+                "kind": "track",
+                "policy": "MONETIZE",
+                "monetization_model": "BLACKBOX"
+              }
+            ]
+          },
+          {
+            "kind": "system-playlist",
+            "id": "soundcloud:system-playlists:trending-by-genre:hip-hop",
+            "urn": "soundcloud:system-playlists:trending-by-genre:hip-hop",
+            "title": "Hip Hop",
+            "short_title": "Hip Hop",
+            "description": "Trending tracks in Hip Hop",
+            "short_description": "Trending",
+            "artwork_url": null,
+            "calculated_artwork_url": "https://i1.sndcdn.com/artworks-0X76MgXaYEDB6BdF-nTjExw-large.jpg",
+            "permalink_url": "https://soundcloud.com/discover/sets/trending-by-genre:hip-hop",
+            "playlist_type": "PLAYLIST",
+            "user": {
+              "id": 193,
+              "kind": "user",
+              "username": "SoundCloud",
+              "permalink": "soundcloud",
+              "avatar_url": "https://i1.sndcdn.com/avatars-69H9MhsAT5XDDltu-1X6yHw-large.jpg"
+            },
+            "tracks": [
+              {
+                "id": 2448038766,
+                "kind": "track",
+                "policy": "MONETIZE",
+                "monetization_model": "AD_SUPPORTED"
+              },
+              {
+                "id": 2449872486,
+                "kind": "track",
+                "policy": "MONETIZE",
+                "monetization_model": "BLACKBOX"
+              },
+              {
+                "id": 2449690191,
+                "kind": "track",
+                "policy": "MONETIZE",
+                "monetization_model": "BLACKBOX"
+              }
+            ]
+          }
+        ],
+        "next_href": null
+      }
+    }
+  ],
+  "next_href": null
+}
